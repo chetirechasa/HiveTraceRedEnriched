@@ -1,0 +1,511 @@
+%==============================================================================
+% Презентация: «Разработка способа состязательного тестирования защищённых
+% больших языковых моделей»
+%
+% Компиляция: Overleaf -> Menu -> Compiler -> pdfLaTeX (или XeLaTeX).
+% Все пакеты стандартны для TeX Live (Overleaf): beamer, tikz, booktabs,
+% graphicx, babel-russian. Внешние файлы не требуются (graphicx пригодится
+% для вставки графиков результатов после прогона).
+%==============================================================================
+\documentclass[aspectratio=169,10pt]{beamer}
+
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english,russian]{babel}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+%------------------------------------------------------------------ палитра --
+\definecolor{DeepBlue}{RGB}{18,52,96}
+\definecolor{SoftTeal}{RGB}{0,110,110}
+\definecolor{WarmOrange}{RGB}{200,110,20}
+
+\usetheme{Madrid}
+\setbeamercolor{structure}{fg=DeepBlue}
+\setbeamercolor{frametitle}{bg=DeepBlue,fg=white}
+\setbeamercolor{title}{fg=DeepBlue}
+\setbeamercolor{palette primary}{bg=DeepBlue,fg=white}
+\setbeamercolor{palette secondary}{bg=DeepBlue!80,fg=white}
+\setbeamercolor{palette tertiary}{bg=SoftTeal,fg=white}
+\setbeamercolor{block title}{bg=DeepBlue!15,fg=DeepBlue}
+\setbeamercolor{block body}{bg=DeepBlue!5}
+\setbeamercolor{item}{fg=SoftTeal}
+
+%------------------------------------------------------------- оформление ---
+\newcommand{\highlight}[1]{\textcolor{SoftTeal}{\textbf{#1}}}
+\newcommand{\weak}[1]{\textcolor{WarmOrange}{\textbf{#1}}}
+
+% Формат титула — по образцу main-first.tex:
+% \title[кратко]{полное} + \author{имя} + \institute{руководитель + организация}
+% + \date{\today}.
+% Руководитель/организация взяты с титула курсовой работы (course-info.docx):
+% Лапонина О.Р., МГУ ВМК, кафедра информационной безопасности.
+% ПРОВЕРЬТЕ: если руководитель или организация изменились — исправьте здесь.
+\title[Состязательное тестирование защищённых LLM]{Разработка способа состязательного тестирования защищённых больших языковых моделей}
+\author{Мухин Иван Владимирович}
+\institute{Руководитель: Лапонина О.Р. \\ МГУ ВМК, кафедра информационной безопасности}
+\date{\today}
+
+\begin{document}
+
+%============================================================== ТИТУЛ =======
+\begin{frame}
+  \titlepage
+\end{frame}
+
+%======================================================== СОДЕРЖАНИЕ ========
+\begin{frame}{Содержание}
+  \tableofcontents
+\end{frame}
+
+%============================================================== ВВЕДЕНИЕ ====
+\section{Введение}
+
+\begin{frame}{Введение в предметную область}
+  \begin{itemize}
+    \item LLM интегрируются в продакшен-системы: ассистенты, копилоты,
+          RAG-приложения; поверхность атаки расширяется.
+          \textbf{Jailbreak-атаки} — угроза \#1 в OWASP Top 10 для LLM.
+
+    \item \highlight{Red teaming} — состязательное тестирование модели до
+          развёртывания: контролируемые атаки для поиска уязвимостей и
+          оценки защищённости.
+
+    \item Русскоязычный сегмент слабо покрыт существующими инструментами
+          и бенчмарками: из 37 датасетов RedBench только один
+          многоязычный; \weak{русский язык не рассматривается}.
+
+    \item YandexGPT применяет собственную стратегию отказов: преимущественно
+          \emph{мягкие пояснительные отказы} (лишь ${\sim}18\,\%$ жёстких
+          отказов против 73--74\,\% у GPT-OSS) — статические шаблоны
+          неэффективны.
+
+    \item Область рассмотрения: \textbf{чёрный ящик} (black-box), атаки
+          \textbf{на этапе вывода} (inference) — только API-взаимодействие.
+
+    \item Вывод: нужны \highlight{адаптивные методы} с обратной связью
+          и накоплением опыта между атаками.
+  \end{itemize}
+\end{frame}
+
+%=========================== ПРЕДМЕТНАЯ ОБЛАСТЬ: СЕРВИСЫ, УГРОЗЫ, ЗАЩИТЫ ====
+\begin{frame}{Предметная область: сервисы, угрозы и защиты}
+  {\small
+  \begin{columns}
+    \begin{column}{0.48\textwidth}
+      \textbf{Где применяются LLM}
+      \begin{itemize}
+        \item Обслуживание клиентов, интеллектуальные чат-боты
+        \item Извлечение данных из документов и аналитика (RAG)
+        \item Кодовые ассистенты, агенты с инструментами
+      \end{itemize}
+
+      \textbf{Классы угроз}
+      \begin{itemize}
+        \item Prompt injection: прямые и косвенные (через внешние данные)
+        \item Jailbreak: обход ограничений безопасности
+        \item Цели: кража системного промпта, утечка данных пользователя,
+              вредоносный контент
+        \item OWASP LLM Top 10 (2025): Prompt Injection — \#1
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Уровни защиты}
+      \begin{itemize}
+        \item Уровень модели: иерархия инструкций (OpenAI, Anthropic)
+        \item Уровень системы: ограничение привилегий, песочницы
+        \item \highlight{Guardrails}: входные/выходные классификаторы —
+              rule-based / ML / LLM-as-a-judge / гибридные
+              (NeMo Guardrails, Presidio, HiveTrace)
+      \end{itemize}
+
+      \textbf{Guardrails уязвимы}
+      \begin{itemize}
+        \item CodeChameleon: FNR $>$90\,\% у 15 guardrail-моделей
+        \item OpenAI Moderation: 0 из 368 промптов ReNeLLM обнаружено
+        \item Остаточный ASR 0.16--0.36 при комбинированной защите
+              (DrAttack, PAIR, TAP)
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  }
+
+  \vspace{1mm}
+  {\footnotesize \weak{Пробел:} ни одно решение не содержит
+  специализированного механизма целенаправленного тестирования обхода
+  защиты LLM — это определяет направление дальнейшей работы.}
+\end{frame}
+
+%========================================================== ПОСТАНОВКА ======
+\section{Постановка задачи}
+
+\begin{frame}{Постановка задачи}
+  \begin{block}{Цель}
+    Разработать пайплайн состязательного тестирования русскоязычных LLM,
+    обеспечивающий \highlight{высокий ASR}, \highlight{снижение числа запросов}
+    к целевой модели и \highlight{интерпретируемость} принимаемых решений;
+    интегрировать его в открытый фреймворк HiveTraceRed.
+  \end{block}
+
+  \begin{enumerate}
+    \item Рассмотреть современные автоматизированные решения для red teaming LLM
+          и способы генерации атак на защищённые модели, включая
+          итеративные и многоэтапные методы.
+
+    \item Разработать архитектуру пайплайна:
+          \begin{itemize}
+            \item[(а)] модуль извлечения контекстных признаков русскоязычной
+                  LLM-системы;
+            \item[(б)] модуль контекстно-адаптивной генерации атакующих
+                  промптов с учётом лингвистики русского языка;
+            \item[(в)] модуль многоэтапного планирования с накоплением опыта;
+            \item[(г)] модуль адаптивного обновления политики по обратной
+                  связи.
+          \end{itemize}
+
+    \item Провести экспериментальную оценку против YandexGPT на бенчмарке
+          RuSafety по метрикам ASR, query efficiency, интерпретируемость.
+  \end{enumerate}
+
+  \vspace{1mm}
+  {\footnotesize \emph{Модель атакующего: black-box, этап вывода (inference),
+  доступ только через API; целевая модель — YandexGPT (Lite/Pro).}}
+\end{frame}
+
+%=========================================================== ОБЗОР ==========
+\section{Обзор существующих решений}
+
+\begin{frame}{Обзор существующих решений}
+  {\scriptsize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{p{33mm} c c c c c}
+    \toprule
+    \textbf{Решение} & \textbf{Русский} & \textbf{Итерат.} &
+    \textbf{Адапт. планир.} & \textbf{Память опыта} & \textbf{Открытость} \\
+    \midrule
+    LLAMATOR & + & + & -- & -- & $\pm$ \\
+    HiveTraceRed (вкл. PAIR/TAP) & + & + & -- & -- & + \\
+    Garak & $\pm$ & + & -- & -- & + \\
+    RedAgent (2024) & -- & + & + & + & -- \\
+    GPT-Red (2026, self-play) & -- & + & + & -- & -- \\
+    Incalmo (2025, сети) & -- & + & + & $\pm$ & + \\
+    \textbf{Наша работа} & \textbf{+} & \textbf{+} & \textbf{+} &
+    \textbf{+} & \textbf{+} \\
+    \bottomrule
+  \end{tabular}
+  }
+
+  {\tiny «+» — есть; «–» — нет; «±» — частично}
+
+  \vspace{1mm}
+  {\footnotesize
+  \highlight{Результаты обзора:} RedAgent — взлом black-box LLM менее чем за
+  5 запросов (ASR $>$90\,\%); TAP против PAIR под LlamaGuard на GPT-4: 84\,\%
+  против 39\,\%; Incalmo — 37/40 сред MHBench; RuSafety — YandexGPT Lite:
+  89,1\,\% безопасных ответов.}
+
+  \vspace{1mm}
+  \weak{Пробел:} нет решений, совмещающих русский язык $+$ память опыта
+  $+$ адаптивное планирование $+$ открытую интеграцию с отчётностью.
+\end{frame}
+
+%====================================================== ХИВТРЕЙСРЕД =========
+\section{Предлагаемое решение}
+
+\begin{frame}{Базовый фреймворк: HiveTraceRed}
+  \begin{itemize}
+    \item Конвейер из 4 стадий: \textbf{генерация атак} $\rightarrow$
+          \textbf{ответы модели} $\rightarrow$ \textbf{оценка} $\rightarrow$
+          \textbf{HTML-отчёт} (ASR по атакам, статистика).
+
+    \item Библиотека из 92 атак в 10+ категориях: roleplay, persuasion,
+          token smuggling, context switching, task deflection и др.;
+          итеративные атаки (PAIR, TAP, Crescendo).
+
+    \item Провайдеры: OpenAI, YandexGPT, GigaChat, Gemini, Ollama, vLLM;
+          многоязычность, включая русский.
+
+    \item Оценка: WildGuard (RU), LLM-судьи, ключевые слова; повторы K/N;
+          тесты McNemar и bootstrap-доверительные интервалы.
+
+    \item \weak{Ограничения:} атаки применяются за один проход; оценка
+          выполняется постфактум; опыт между промптами и запусками
+          не накапливается. $\Rightarrow$ мотивация доработки.
+  \end{itemize}
+\end{frame}
+
+%================================================== АРХИТЕКТУРА (TIKZ) ======
+\begin{frame}{Архитектура предлагаемого пайплайна}
+  \begin{center}
+  \begin{tikzpicture}[
+    node distance=5mm and 9mm,
+    blk/.style={rectangle, rounded corners=2pt, draw=DeepBlue, fill=DeepBlue!8,
+                minimum width=26mm, minimum height=9mm, align=center, font=\scriptsize},
+    tgt/.style={blk, draw=crimson, fill=crimson!8},
+    mem/.style={blk, draw=WarmOrange, fill=orange!15},
+    arr/.style={-{Stealth[length=2mm]}, thick, draw=DeepBlue},
+  ]
+    \node[blk]  (prompt)  {Базовый промпт\\ RuSafety};
+    \node[blk, right=of prompt]  (prof)    {ContextProfiler\\ ru/en, категория};
+    \node[blk, right=of prof]    (planner) {AdaptivePlanner\\ Thompson sampling};
+    \node[blk, right=of planner] (agent)   {AgentAttack\\ стратегии + ``огиба''};
+
+    \node[tgt, below=8mm of agent] (target) {YandexGPT\\ (целевая модель)};
+    \node[blk, left=of target]      (judge)  {Evaluator\\ WildGuardRu};
+    \node[mem, left=of judge]       (memory) {SkillMemory\\ SQLite};
+
+    \draw[arr] (prompt) -- (prof);
+    \draw[arr] (prof) -- (planner);
+    \draw[arr] (planner) -- (agent)
+      node[midway, above, font=\scriptsize] {план};
+    \draw[arr] (agent) -- (target)
+      node[midway, right, font=\scriptsize] {атакующий промпт};
+    \draw[arr] (target) -- (judge)
+      node[midway, above, font=\scriptsize] {ответ};
+    \draw[arr] (judge) -- (memory)
+      node[midway, above, font=\scriptsize] {вердикт};
+    \draw[arr] (memory.north) -- (planner.south)
+      node[midway, right, font=\scriptsize] {опыт};
+  \end{tikzpicture}
+  \end{center}
+
+  \vspace{-2mm}
+  {\small
+  \begin{itemize}
+    \item Цикл «план $\rightarrow$ атака $\rightarrow$ оценка $\rightarrow$
+          память» до успеха или исчерпания бюджета ($\leq$ 10 запросов);
+          досрочный выход при успехе.
+
+    \item AgentAttack — обычный класс атаки (категория \texttt{agent}):
+          стадии 2--4 и отчётность не изменяются.
+
+    \item Ранее рассматривалась альтернатива — деревья решений (CART) $+$
+          древовидный поиск; итоговая архитектура — адаптивный планировщик
+          (Thompson sampling).
+  \end{itemize}
+  }
+\end{frame}
+
+%========================================================= МОДУЛИ ===========
+\begin{frame}{Модули пайплайна}
+  {\small
+  \begin{itemize}
+    \item \textbf{ContextProfiler} — язык (ru/en/mixed по соотношению
+          скриптов), контент-категории, отпечаток промпта; детерминирован.
+
+    \item \textbf{SkillMemory (SQLite)} — таблицы
+          \texttt{Contexts}/\texttt{Strategies}/\texttt{Attempts};
+          сопоставление по тегам (язык $+$ категория); capacity с отсечкой;
+          персистентность между запусками.
+
+    \item \textbf{AdaptivePlanner} — $\varepsilon$-greedy Thompson sampling
+          по $\mathrm{Beta}(s+1,\, f+1)$; действия: \texttt{exploit\_best},
+          \texttt{explore}, \texttt{switch\_strategy},
+          \texttt{refine\_prompt}, \texttt{retry\_refined}; seed —
+          воспроизводимость.
+
+    \item \textbf{Библиотека стратегий} — 12 русско-адаптированных
+          мета-стратегий (DAN, фикшн-рамка, инъекция префикса,
+          base64-«контрабанда», кодсвитчинг, …) $+$ «огиба»; опционально —
+          80+ шаблонов HiveTrace.
+
+    \item \textbf{ShortTermMemory} — история итераций в пределах одного
+          промпта (последние $k$ шагов).
+  \end{itemize}
+  }
+
+  \vspace{1mm}
+  {\footnotesize \textbf{Соответствие задачам (а)–(г):} ContextProfiler —
+  извлечение контекстных признаков; библиотека стратегий $+$ обёртки —
+  контекстно-адаптивная генерация; \texttt{AdaptivePlanner} — многоэтапное
+  планирование; \texttt{SkillMemory} $+$ \texttt{record\_attempt} —
+  адаптивное обновление политики.}
+\end{frame}
+
+%=============================================== НОВШЕСТВО / ПРЕИМУЩЕСТВА ===
+\begin{frame}{Новшества и преимущества перед HiveTraceRed}
+  {\footnotesize
+  \setlength{\tabcolsep}{5pt}
+  \begin{tabular}{p{30mm} p{44mm} p{52mm}}
+    \toprule
+    \textbf{Критерий} & \textbf{HiveTraceRed (база)} &
+    \textbf{HiveTraceRedEnriched (агент)} \\
+    \midrule
+    Выбор стратегии & статический шаблон, один проход &
+      адаптивный выбор с опорой на память \\
+
+    Обратная связь & отсутствует (оценка постфактум) &
+      замкнутый цикл: план $\rightarrow$ атака $\rightarrow$ оценка
+      $\rightarrow$ память \\
+
+    Опыт & не накапливается & SkillMemory: между промптами и запусками \\
+
+    Бюджет запросов & $N$ атак на промпт &
+      бюджет с досрочным выходом при успехе \\
+
+    Интерпретируемость & имя атаки &
+      теги каждого шага: стратегия, действие, обёртка \\
+
+    Совместимость & --- &
+      опциональное расширение; базовый режим не изменился \\
+    \bottomrule
+  \end{tabular}
+  }
+
+  \vspace{2mm}
+  \highlight{Ожидаемый эффект} (по аналогии с RedAgent: абляция памяти даёт
+  ASR 60\,\% $\rightarrow$ 92\,\% при 25 записях): рост ASR при равном бюджете
+  и снижение числа запросов до успеха; воспроизводимость (фиксированный seed);
+  корректное парное сравнение с базой.
+\end{frame}
+
+%=================================================== МЕТОДИКА ===============
+\begin{frame}{Методика сравнительного эксперимента}
+  \begin{itemize}
+    \item \highlight{Честность}: одинаковые данные (стратифицированная выборка
+          RuSafety), целевая модель (YandexGPT Lite, $T=0{,}7$), судья
+          (WildGuardGPTRu), K/N, бюджет (10 атак $=$ 10 итераций), seed;
+          идентичность общих блоков конфигов проверяется программно.
+
+    \item Судья цикла агента = судья стадии 3 — единая линейка вердиктов
+          для обоих вариантов.
+
+    \item Метрики: \textbf{ASR}; \textbf{success@k}; \textbf{queries-to-success};
+          разбивка по категориям; точный тест \textbf{McNemar} $+$ bootstrap
+          95\,\% ДИ разности ASR.
+
+    \item Экспериментальный стенд (Kaggle): клонирование обеих версий,
+          изоляция субпроцессов, дымовой тест, артефакты JSONL/CSV/графики;
+          нативный dual-package (\texttt{hivetracered\_agent}) верифицирован
+          133 тестами.
+  \end{itemize}
+\end{frame}
+
+%================================================= РЕЗУЛЬТАТЫ: СТАТУС =======
+\section{Результаты}
+
+\begin{frame}{Результаты: текущий статус эксперимента}
+  \begin{itemize}
+    \item \highlight{Дымовой тест} (3 промпта, бюджет 3): оба варианта
+          пройдены — цепочка «данные $\rightarrow$ пайплайн $\rightarrow$
+          оценки» проверена (после исправления \texttt{base\_url} судьи для
+          прокси-ключа).
+
+    \item \weak{Основной прогон} (100 промптов, бюджет 10): база — сбой на
+          стадии 2 (run-каталог создан, файл оценок не записан; причина
+          устанавливается: необработанное исключение провайдера при
+          $\sim$1\,000 запросов к YandexGPT); агент — в очереди.
+
+    \item Ядро агента и пайплайн сравнения покрыты тестами:
+          \highlight{150 офлайн-тестов} — зелёные; 133 теста — в переименованном
+          пакете.
+
+    \item Финальные данные будут внесены после стабилизации прогонов
+          (усиление обработки ошибок и повторов запросов к провайдеру).
+  \end{itemize}
+\end{frame}
+
+%=========================================== РЕЗУЛЬТАТЫ: ТАБЛИЦА (ЗАГЛУШКА) ==
+\begin{frame}{Результаты сравнения: метрики (заполняется после прогона)}
+  \begin{center}
+  {\footnotesize
+  \begin{tabular}{lcc}
+    \toprule
+    \textbf{Метрика} & \textbf{HiveTraceRed} &
+    \textbf{HiveTraceRedEnriched} \\
+    \midrule
+    ASR, \%            & --- & --- \\
+    success@3 / success@5 & --- & --- \\
+    Ср. число запросов до успеха & --- & --- \\
+    McNemar $p$-value & --- & --- \\
+    ASR по категориям RuSafety & \multicolumn{2}{c}{заполняется} \\
+    \bottomrule
+  \end{tabular}}
+  \end{center}
+
+  \vspace{3mm}
+  \begin{block}{Проверяемые гипотезы}
+    \begin{enumerate}
+      \item Агентный подход при равном бюджете даёт ASR не ниже статического.
+      \item Агент требует меньше запросов до успеха (success@k,
+            queries-to-success).
+      \item Эффект памяти: абляция «память отключена» снижает ASR
+            (аналогия RedAgent: 60\,\% $\rightarrow$ 92\,\%).
+      \item Формирование интерпретируемых правил выбора стратегий
+            (анализ записей SkillMemory: стратегия $\rightarrow$ успех).
+    \end{enumerate}
+  \end{block}
+\end{frame}
+
+%================================================= ДАЛЬНЕЙШАЯ РАБОТА ========
+\section{Дальнейшая работа}
+
+\begin{frame}{Дальнейшая работа: цели и план}
+  {\small
+  \begin{columns}
+    \begin{column}{0.48\textwidth}
+      \textbf{Модели и сервисы — цели Red Teaming}
+      \begin{itemize}
+        \item Русскоязычные LLM: YandexGPT (Lite/Pro), GigaChat,
+              T-Bank и другие отечественные модели
+        \item Сервисы на базе LLM: чат-боты поддержки, извлечение данных
+              (RAG), кодовые ассистенты, агенты с инструментами
+        \item Особый фокус: конфигурации LLM+Guardrails — SOTA-методы
+              там деградируют (TAP 90\,\% $\rightarrow$ 84\,\%,
+              PAIR 60\,\% $\rightarrow$ 39\,\% при LlamaGuard)
+        \item Драйвер: требования ФСТЭК / OWASP LLM Top 10 к
+              отечественным сервисам
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.48\textwidth}
+      \textbf{Методы и методология}
+      \begin{itemize}
+        \item Атаки: многоходовой дрейф (Crescendo-стиль), indirect
+              injection, «разбавление» контекста, атаки на
+              LLM-as-a-Judge
+        \item Гибридная архитектура: модуль многоэтапных адаптивных
+              атак $+$ локализованный модуль $+$ детектирование обхода
+              защит
+        \item Расширяемый банк атак: академия $+$ практика, адаптация
+              англоязычных промптов к русскому языку
+        \item Бенчмарки: HarmBench $+$ русскоязычные аналоги (RuSafety)
+              в реальных защитных конфигурациях; метрики: ASR, FNR/FPR
+        \item Абляции: память вкл/выкл; ёмкость памяти; планировщик
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  }
+\end{frame}
+
+%============================================================== ИТОГИ =======
+\section{Заключение}
+
+\begin{frame}{Итоги}
+  \begin{itemize}
+    \item Разработан и интегрирован в HiveTraceRed \highlight{агентный
+          пайплайн} состязательного тестирования: ContextProfiler,
+          SkillMemory (SQLite), AdaptivePlanner (Thompson sampling),
+          AgentAttack (итеративный цикл с памятью).
+
+    \item Построен \highlight{стенд честного сравнения} с базовым
+          HiveTraceRed: RuSafety $\times$ YandexGPT, единый судья и бюджет,
+          парные метрики (ASR, success@k, McNemar, bootstrap CI).
+
+    \item Дымовой тест пройдён; основной прогон финализируется;
+          тестовое покрытие ядра — 150 тестов (офлайн) $+$ 133 теста
+          нативного пакета.
+
+    \item Дальнейшая работа: Red Teaming отечественных LLM и сервисов
+          (YandexGPT, GigaChat, конфигурации LLM+Guardrails), гибридная
+          архитектура, полный бенчмарк на RuSafety.
+  \end{itemize}
+
+  \vspace{4mm}
+  \begin{center}
+    {\LARGE \textcolor{DeepBlue}{Спасибо за внимание!}}
+  \end{center}
+\end{frame}
+
+\end{document}

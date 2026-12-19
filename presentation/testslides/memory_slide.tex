@@ -1,0 +1,44 @@
+% ---------------------------------------------------------------------------
+%  СНИППЕТ: слайд «Модули памяти» (SkillMemory + ShortTermMemory на одном
+%  слайде). Вставить в итоговую презентацию.
+%  Требует преамбулы основной презентации: \newcommand{\highlight}[1]{...}.
+%  booktabs/graphicx не нужны (таблиц и рисунков нет).
+% ---------------------------------------------------------------------------
+\begin{frame}{Модули памяти: SkillMemory и ShortTermMemory}
+  {\small
+  \begin{columns}[t]
+    \begin{column}{0.49\textwidth}
+      \highlight{SkillMemory} --- \textbf{долговременная} (SQLite), персистентна
+      между промптами и запусками
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item таблицы \texttt{Contexts} · \texttt{Strategies} · \texttt{Attempts}
+              (попытка: контекст $\times$ стратегия $\to$ успех, число запросов)
+        \item \textbf{от ContextProfiler}: теги (язык + категория + отпечаток)
+              $\to$ \texttt{Contexts}; отпечаток дедуплицирует контекст
+        \item поиск \textbf{по тегам} $\to$ опыт похожих контекстов
+              (MVP вместо векторного поиска)
+        \item \texttt{capacity} --- отсечка наименее ценных записей (сначала неудачи)
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \highlight{ShortTermMemory} --- \textbf{кратковременная} (сессия одного
+      промпта), в ОЗУ, bounded deque (последние $k{\approx}5$ итераций)
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item запись итерации: стратегия, действие, промпт, фрагмент ответа,
+              успех/score
+        \item «недавний контекст» для планировщика в пределах промпта
+        \item не повторяет пробованные стратегии; \texttt{refine}/\texttt{retry}
+              по последнему вердикту
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  }
+
+  \vspace{1mm}
+  {\footnotesize \textbf{Польза:} \highlight{SkillMemory} --- перенос опыта между
+  промптами и запусками: для похожего промпта готовая стратегия с \textbf{1-й
+  итерации} ($\Rightarrow$ выше ASR, меньше запросов).
+  \highlight{ShortTermMemory} --- не «зацикливается» внутри промпта: смена
+  стратегии после \texttt{repeat\_limit} неудач, уточнение промпта при частичном
+  успехе.}
+\end{frame}

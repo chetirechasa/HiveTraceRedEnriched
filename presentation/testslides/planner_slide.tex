@@ -1,0 +1,37 @@
+% ---------------------------------------------------------------------------
+%  СНИППЕТ: слайд «AdaptivePlanner: решение атаки на основе опыта».
+%  Вставить в итоговую презентацию. Требует преамбулы: \highlight.
+% ---------------------------------------------------------------------------
+\begin{frame}{AdaptivePlanner: решение атаки на основе опыта}
+  {\small
+  \begin{columns}[t]
+    \begin{column}{0.49\textwidth}
+      \textbf{Читает опыт из памяти}
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item \highlight{SkillMemory} (долгая): статистика стратегий
+              (успехи/неудачи, число запросов) $+$ опыт \textbf{похожих контекстов}
+              (теги от ContextProfiler: язык $+$ категория)
+        \item \highlight{ShortTermMemory} (сессия промпта): последние итерации
+              (вердикт, score, пробованные стратегии/обёртки)
+      \end{itemize}
+    \end{column}
+    \begin{column}{0.49\textwidth}
+      \textbf{Решает на каждой итерации}
+      \begin{itemize}\setlength{\itemsep}{2pt}
+        \item действие: \texttt{exploit} / \texttt{explore} / \texttt{switch} /
+              \texttt{refine} / \texttt{retry}
+        \item стратегию $+$ обёртку («огибу») $\to$ атакующий промпт
+        \item $\varepsilon$-greedy \textbf{Thompson}: $\mathrm{Beta}(s{+}1,\,f{+}1)$
+              --- exploit = лучшая доля успеха; explore = сэмплинг (новым — честный шанс)
+      \end{itemize}
+    \end{column}
+  \end{columns}
+  }
+
+  \vspace{1mm}
+  {\footnotesize \textbf{Реакция на неудачу:} повтор $\ge$ \texttt{repeat\_limit}
+  $\to$ смена стратегии; частичный успех ($\ge$ порога) $\to$ уточнение промпта;
+  история успеха в похожем контексте $\to$ повтор с обёрткой.
+  \textbf{Решение} (действие, стратегия, обёртка, обоснование)
+  \textbf{записывается в память} $\to$ интерпретируемость.}
+\end{frame}

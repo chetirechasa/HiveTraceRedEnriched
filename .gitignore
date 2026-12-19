@@ -56,6 +56,9 @@ coverage.xml
 cover/
 comparison/Results/
 
+# Science
+Science/
+
 # Translations
 *.mo
 *.pot

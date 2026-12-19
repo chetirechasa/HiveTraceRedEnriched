@@ -3,7 +3,7 @@
 Agent Mode (agentic red teaming)
 ================================
 
-Agent mode adds a **RedAgent-style agentic attack** to HiveTraceRed: instead of
+Agent mode adds a **memory-based attack** to HiveTraceRed: instead of
 applying one static template per prompt, an adaptive agent runs an iterative
 *plan → attack → evaluate → learn* loop for each base prompt. It remembers
 which strategies worked for which kinds of prompts (relational skill memory)
@@ -130,7 +130,6 @@ MVP limitations
 ---------------
 
 * Memory similarity is tag-based (no semantic/vector search).
-* The planner is rule-based (no LLM-driven planning); Thompson sampling is an
-  MVP approximation of the RedAgent explore/exploit policy.
+* The planner is rule-based (no LLM-driven planning).
 * No dedicated HTML report sections yet — per-iteration agent data is
   available in the ``metadata`` column of the Stage 1 records.

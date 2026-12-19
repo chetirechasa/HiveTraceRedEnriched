@@ -1,0 +1,65 @@
+% ---------------------------------------------------------------------------
+%  СНИППЕТ: схема алгоритма plan_next (AdaptivePlanner).
+%  Требует только \usetikzlibrary{arrows.meta} (уже есть в main-current.tex);
+%  positioning/shapes.geometric НЕ нужны (координаты явные, решения —
+%  прямоугольники). Если хочется классических «ромбов» — добавьте
+%  shapes.geometric и замените стиль dec на diamond (см. комментарий ниже).
+% ---------------------------------------------------------------------------
+\begin{frame}{Алгоритм \texttt{plan\_next} (AdaptivePlanner)}
+\begin{center}
+\begin{tikzpicture}[
+  font=\scriptsize,
+  % процесс/вход-выход
+  proc/.style={rectangle, rounded corners=2pt, draw=DeepBlue, fill=DeepBlue!6,
+               text width=58mm, align=center, inner sep=3pt},
+  % ветки алгоритма
+  br/.style={rectangle, rounded corners=2pt, draw=SoftTeal, fill=SoftTeal!8,
+             text width=46mm, align=left, inner sep=3pt},
+  % решение (оранжевый «ромб»-стиль; при желании -> diamond + shapes.geometric)
+  dec/.style={rectangle, rounded corners=6pt, draw=WarmOrange, fill=WarmOrange!14,
+              text width=38mm, align=center, inner sep=3pt,
+              font=\scriptsize\bfseries},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, draw=DeepBlue},
+  ylab/.style={font=\scriptsize\itshape, fill=white, inner sep=1pt},
+]
+  % вход
+  \node[proc] (start) at (0,0)
+    {\textbf{\texttt{plan\_next}}\,(goal, context,\; context\_id,\; short\_term)};
+
+  % решение: первая итерация?
+  \node[dec] (first) at (0,-1.45)
+    {первая итерация?\\ (\texttt{short\_term} пуст?)};
+
+  % ветка ДА — первая итерация
+  \node[br] (v1) at (-3.5,-3.45)
+    {\textbf{\texttt{\_initial\_choice}} (первая итерация):\\
+     есть опыт для этого/похожего контекста (теги)?\\
+     да $\to$ \texttt{exploit\_best};\; нет $\to$ \texttt{explore}};
+
+  % ветка НЕТ — последующие итерации
+  \node[br] (v2) at (3.5,-3.45)
+    {\textbf{\texttt{\_reaction}}(last) (последующие итерации):\\
+     неудачи $\ge$ \texttt{repeat\_limit} $\to$ \texttt{switch};\\
+     partial-успех $\to$ \texttt{refine}; история $\to$ \texttt{retry}};
+
+  % общий выход
+  \node[proc] (result) at (0,-5.55)
+    {prompt $=$ wrapper.apply(strategy.render(goal))\\
+     $\Rightarrow$ \textbf{AttackPlan}: действие + стратегия + обёртка
+     + промпт + rationale};
+
+  % рёбра
+  \draw[arr] (start) -- (first);
+  \draw[arr] (first.south) -- (v1.north) node[ylab, midway] {да};
+  \draw[arr] (first.south) -- (v2.north) node[ylab, midway] {нет};
+  \draw[arr] (v1.south) -- (result.north west);
+  \draw[arr] (v2.south) -- (result.north east);
+\end{tikzpicture}
+\end{center}
+
+\vspace{-2mm}
+{\scriptsize \textbf{Выбор стратегии} (\texttt{\_sample\_strategy}):
+$\varepsilon$-greedy \textbf{Thompson} --- exploit: лучшая доля успеха
+(SkillMemory); explore: $\max\,\mathrm{Beta}(s{+}1,\,f{+}1)$ (новым — честный
+шанс). Фиксированный seed $\to$ воспроизводимость.}
+\end{frame}
